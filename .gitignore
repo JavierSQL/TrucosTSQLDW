@@ -1,0 +1,17 @@
+# Visual Studio / SSDT local state
+.vs/
+*.user
+*.suo
+bin/
+obj/
+
+# Solución local de VS (no es parte del repo público)
+*.slnx
+
+# Material editorial de la presentación (no es código de demo)
+IdeasClave.md
+
+# Archivos de base de datos
+*.mdf
+*.ldf
+*.ndf
