@@ -194,7 +194,7 @@ GO
 
 -- ¿Alguien referencia a la fact con un FK? (vacío = vía libre para el switch)
 SELECT FKQueApuntaALaFact = OBJECT_NAME(fk.parent_object_id),
-       Constraint        = fk.name
+       [Constraint]        = fk.name
 FROM sys.foreign_keys AS fk
 WHERE fk.referenced_object_id = OBJECT_ID('fact.Entregas');
 GO

@@ -129,8 +129,11 @@ GO
 /* =============================================================================
    C. EL TRUCO (nivel BD) — DELAYED_DURABILITY = FORCED
       Misma carga, mismo loop. Lo único que cambia: el COMMIT ya no espera
-      al disco. SQL Server agrupa los flushes y los hace cuando el buffer
-      de log se llena (~60 KB) o cada ~1 s.
+      al disco. SQL Server agrupa los flushes y los hace cuando el buffer de
+      log se llena (~60 KB), cuando corre sp_flush_log, o cuando CUALQUIER
+      transacción plenamente durable en la misma BD confirma (y arrastra las
+      diferidas pendientes). También intenta vaciar por tiempo, pero SIN
+      intervalo garantizado: no es "cada ~1 s".
    ============================================================================= */
 
 ALTER DATABASE MuuSQL_DW SET DELAYED_DURABILITY = FORCED;

@@ -231,7 +231,9 @@ GO
 -- ^ Dos listas distintas del MISMO set. Elegí UN orden estable (ORDINAL_POSITION)
 --   y respetalo siempre, en el generador y en cualquier re-hash. Y el otro
 --   detalle ya visto en C: CONVERT(NVARCHAR(MAX), ...) — sin el MAX, STRING_AGG
---   trunca a 8000 bytes y el SQL generado sale cortado a la mitad.
+--   NO trunca callado: aborta con el error 9829 ("aggregation result exceeded
+--   the limit of 8000 bytes"). (Distinto de CONCAT_WS de la card #1, que SÍ
+--   trunca en silencio: aquel calla, este grita. Los dos se arreglan con MAX.)
 
 /* -----------------------------------------------------------------------------
    Nota histórica: antes de STRING_AGG (SQL 2017), el EDW armaba esto con CTEs

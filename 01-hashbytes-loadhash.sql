@@ -8,7 +8,7 @@
      B. El truco: un hash de 32 bytes en vez de 30 comparaciones
         (SHA2_256: SHA1/MD5 están deprecados desde SQL 2016; SHA2_512 es
          overkill para change detection — más lento y 64 bytes por fila)
-     C. Las 3 trampas del hash: sin separador, pipe trailing, NULLs
+     C. Las trampas del hash: sin separador, pipe trailing, NULLs, truncado a 8000
      D. La trampa de la normalización (datos sucios = falsos cambios)
      E. Cierre 1: índice UNIQUE filtrado — la red de seguridad del SCD2
      F. Cierre 2: TRUNCATE + INSERT WITH(TABLOCK) — recarga atómica y barata
@@ -139,7 +139,7 @@ GO
 --   en UN solo lugar (idealmente generada — eso es la card #12).
 
 /* =============================================================================
-   C2. LAS OTRAS DOS TRAMPAS DEL HASH (1 minuto, pero salvan producción)
+   C2. LAS OTRAS TRAMPAS DEL HASH (1 minuto, pero salvan producción)
    ============================================================================= */
 
 -- Trampa 1: CONCAT sin separador = colisiones triviales
@@ -164,6 +164,23 @@ SELECT NullEnMedio = CONCAT_WS('|', 'A', NULL, 'B'),
 -- ^ Ambos dan 'A|B'. Si la posición del NULL importa, usá centinela:
 SELECT Centinela1 = CONCAT_WS('|', 'A', ISNULL(NULL, '~'), 'B'),
        Centinela2 = CONCAT_WS('|', 'A', 'B', ISNULL(NULL, '~'));
+GO
+
+-- Trampa 4: CONCAT_WS trunca CALLADO a 8,000 si NINGUNA columna es de tipo MAX.
+--   Mortal en dimensiones anchas: las últimas columnas no entran al hash y sus
+--   cambios JAMÁS se detectan. Y no salta error: solo devuelve un string corto.
+SELECT SinMax = LEN(CONCAT_WS('|',
+           REPLICATE('1234567890', 500),    -- 5,000 chars
+           REPLICATE('1234567890', 500),    -- otros 5,000
+           REPLICATE('1234567890', 500)));  -- y otros 5,000  -> esperás 15,002
+-- ^ Devuelve 8,000: truncado silencioso. El hash de esto ignora media fila.
+
+SELECT ConMax = LEN(CONCAT_WS('|',
+           CAST(REPLICATE('1234567890', 500) AS varchar(MAX)),  -- UNA basta
+           REPLICATE('1234567890', 500),
+           REPLICATE('1234567890', 500)));
+-- ^ Devuelve 15,002: con una sola columna en varchar(MAX), el resultado
+--   completo viaja al hash. La defensa es ese CAST.
 GO
 
 /* =============================================================================
@@ -286,6 +303,7 @@ GO
    - CONCAT_WS('|') siempre — sin separador hay colisiones; pipe trailing es bug.
    - Normalizá (UPPER/TRIM) ANTES de hashear, en ambos lados, desde el día 1.
    - CONCAT_WS se salta NULLs: centinela si la posición importa.
+   - CONCAT_WS trunca a 8000 sin MAX: castea UNA columna a varchar(MAX).
    - Índice UNIQUE filtrado WHERE DimEnd IS NULL: una vigente por BK, garantizado.
    - TRUNCATE + INSERT WITH(TABLOCK) en TRAN: recarga atómica con minimal logging.
    ============================================================================= */

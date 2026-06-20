@@ -26,11 +26,13 @@
      F. Trampa 2: el período es semiabierto [desde, hasta) — el borde es de la
         versión NUEVA (+ la historia no aparece en un SELECT normal)
 
-   Fabric: ❌  Fabric Warehouse NO soporta system-versioned temporal tables
-               (ni SYSTEM_VERSIONING ni FOR SYSTEM_TIME) a junio 2026. Ahí el
-               point-in-time se resuelve con el SCD2 manual de la card #4
-               (DimStart/DimEnd + rango) o con snapshots. Es el tipo de límite
-               que MS suele mover: reprobar si se lee después.
+   Fabric: ⚠️  Depende de cuál Fabric. Fabric SQL Database (motor Azure SQL)
+               SÍ soporta temporal tables + FOR SYSTEM_TIME. Fabric Warehouse y
+               el SQL endpoint del Lakehouse NO, pero tienen Time Travel
+               (OPTION (FOR TIMESTAMP AS OF ...), nivel statement, retención 30d
+               default / 1-120, solo UTC, read-only; en Lakehouse la ventana la
+               manda el VACUUM de Delta). Es el tipo de límite que MS suele
+               mover: reverificar si se lee después.
 
    Requisitos: SQL Server 2016+ (temporal tables). Todo es SELECT salvo la
                sección D, que va en BEGIN TRAN ... ROLLBACK (no deja rastro).
@@ -237,17 +239,6 @@ GO
 -- ^ Sin FOR SYSTEM_TIME, la tabla se comporta como cualquier tabla: solo lo
 --   vigente. La historia existe, pero hay que PEDIRLA. Un reporte "histórico"
 --   que olvida el FOR SYSTEM_TIME no falla: miente con cara de estar bien.
-
-/* -----------------------------------------------------------------------------
-   Apunte de mantenimiento (NO se ejecuta acá): para cambiar el esquema o
-   purgar historia hay que apagar el versionado primero y volver a encenderlo.
-   Si lo dejás apagado, la tabla deja de versionar calladita.
-
-   -- ALTER TABLE dim.ProductoresTemporal SET (SYSTEM_VERSIONING = OFF);
-   --   ... ALTER/purga ...
-   -- ALTER TABLE dim.ProductoresTemporal
-   --     SET (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dim.ProductoresTemporal_Hist));
-   ----------------------------------------------------------------------------- */
 
 /* =============================================================================
    RESUMEN DE LA CARD

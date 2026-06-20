@@ -164,15 +164,21 @@ BEGIN CATCH
 END CATCH;
 GO
 
-/* La trampa del punto y coma — esto compila y es un bug:
-
-       ROLLBACK TRAN
-       THROW;
-
-   Sin ';' después del ROLLBACK, el parser lee "ROLLBACK TRAN THROW":
-   THROW se convierte en el NOMBRE de la transacción que se revierte.
-   El error nunca se re-lanza y el SP "termina bien". Por eso la regla:
-   THROW siempre precedido de punto y coma (o terminá el statement anterior). */
+-- La trampa del punto y coma. 'ROLLBACK TRAN' acepta un nombre de transacción
+-- opcional, así que 'THROW' en la línea siguiente, SIN ';' antes, se lee como ese
+-- nombre: "ROLLBACK TRAN THROW". Esto compila y es un bug. Corrélo y mirá el error:
+BEGIN TRAN;
+ROLLBACK TRAN
+THROW;
+-- ^ NO re-lanza nada. Devuelve:
+--   Msg 6401: Cannot roll back THROW. No transaction or savepoint of that name was found.
+--   THROW se tragó como nombre de transacción inexistente; el ROLLBACK falla con un
+--   6401 ajeno a la falla real y, peor, la transacción NO se revierte. Adentro de un
+--   CATCH, ese 6401 tapa el error original que THROW debía re-lanzar.
+IF @@TRANCOUNT > 0 ROLLBACK TRAN;   -- limpieza: la TRAN quedó abierta tras el 6401
+GO
+-- La regla: THROW siempre precedido de ';' (o terminá el statement anterior).
+-- El THROW; correcto, dentro de un CATCH, es el de la sección D de arriba.
 
 /* =============================================================================
    E. EL LOG QUE SE BORRA A SÍ MISMO
